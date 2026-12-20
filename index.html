@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Связь с поверхностью</title>
+<meta name="claude:search" content="Кооперативная игра для двоих в духе Метро: один выходит на поверхность в противогазе, другой ведёт его по рации со станции. Вид сверху, темнота, аномалии, радиация, мутанты, шифры и сюжет по главам.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=PT+Mono&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0d0b;--ink:#ece3d2;--lamp:#e0a64a;--rust:#b23b2b;--mut:#8f8576;--card:#1b1713;--line:#2f2820;--crt:#86ffa6}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "PT Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{font:500 17px/1.1 Oswald,sans-serif;letter-spacing:.02em;color:var(--ink);background:#262019;border:1px solid #3d342a;border-radius:10px;min-height:46px;padding:0 14px;cursor:pointer}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.4}
+button.main{background:var(--lamp);color:#1a1209;border-color:#f3c37a}
+button.red{background:var(--rust);border-color:#d8604e}
+button:focus-visible,input:focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
+h1,h2,h3{font-family:Oswald,sans-serif;font-weight:700;line-height:1.05}
+.mono{font-family:"PT Mono",monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<style>
+.scr{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 120% 60% at 50% -10%,#3a2a14 0%,#14100c 55%,#0b0a08 100%);z-index:4;touch-action:pan-y}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.hero{text-align:center;padding:24px 0 8px}
+.hero h1{font-size:clamp(38px,11vw,54px);text-transform:uppercase;color:var(--lamp);text-shadow:0 0 24px #e0a64a55}
+.hero p{color:var(--mut);margin-top:10px}
+.col{display:flex;flex-direction:column;gap:10px}
+input.code{font:700 34px/1 "PT Mono",monospace;text-align:center;letter-spacing:.25em;text-transform:uppercase;width:100%;min-height:58px;background:#0b0907;color:var(--ink);border:1px solid #3d342a;border-radius:10px}
+.big{font:700 58px/1 "PT Mono",monospace;letter-spacing:.2em;color:var(--lamp);text-align:center}
+.muted{color:var(--mut);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{font-size:20px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.top h2{font-size:26px;text-transform:uppercase}
+.top h2 small{display:block;font:15px "PT Sans",sans-serif;color:var(--lamp);text-transform:none;margin-top:4px}
+.pill{font:13px "PT Sans",sans-serif;padding:5px 10px;border-radius:99px;background:#26201a;color:var(--mut);white-space:nowrap}
+.pill.on{background:#1d3322;color:#8fe0a0}
+.res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.res div{background:#120f0c;border-radius:10px;padding:8px 6px;text-align:center}
+.res b{display:block;font:700 22px/1 Oswald,sans-serif;color:var(--lamp)}
+.res span{font-size:12px;color:var(--mut)}
+.goal{font-size:15px;color:#d8ccb8}
+.goal b{color:var(--lamp)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:0;font-size:15px}
+.seg button.sel{background:#3b2b14;border-color:var(--lamp);color:var(--lamp)}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.up:first-of-type{border-top:0}
+.up b{font-family:Oswald,sans-serif;font-weight:500;font-size:17px}
+.up .lv{color:var(--lamp);font-size:13px;margin-left:6px}
+.up p{grid-column:1;font-size:14px;color:var(--mut)}
+.up button{grid-row:1/3;grid-column:2;font-size:14px;min-height:42px}
+.note{border-top:1px solid var(--line);padding:10px 0}
+.note b{font-family:Oswald,sans-serif;font-weight:500}
+.note p{font-family:"PT Mono",monospace;font-size:14px;color:#cfc4b0;margin-top:4px}
+details summary{cursor:pointer;font:700 20px Oswald,sans-serif;list-style:none;display:flex;justify-content:space-between}
+details summary::after{content:"+";color:var(--lamp)}
+details[open] summary::after{content:"−"}
+.ov{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:18px;background:#000c}
+.box{width:min(480px,100%);max-height:90vh;overflow-y:auto;background:#17130f;border:1px solid #3d342a;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.box h2{font-size:24px}
+.paper{font:15px/1.55 "PT Mono",monospace;background:#d9ceb4;color:#2a2116;padding:16px;border-radius:6px;transform:rotate(-.6deg);box-shadow:0 6px 20px #0008}
+.paper b{display:block;font-family:Oswald,sans-serif;font-size:18px;margin-bottom:6px}
+.cipher{font:16px/1.6 "PT Mono",monospace;background:#03140a;color:var(--crt);padding:14px;border-radius:8px;word-break:break-word;text-shadow:0 0 6px #86ffa688}
+.dial{display:flex;align-items:center;gap:10px;justify-content:center}
+.dial b{font:700 34px "PT Mono",monospace;color:var(--crt);min-width:2.2em;text-align:center}
+.dial button{width:56px;font-size:24px}
+input.kw{font:20px "PT Mono",monospace;text-transform:uppercase;letter-spacing:.15em;text-align:center;width:100%;min-height:50px;background:#03140a;color:var(--crt);border:1px solid #1f5a33;border-radius:8px}
+#hud{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#hud .row{display:flex;gap:8px;pointer-events:auto}
+#hud .row button{flex:1 1 0;min-width:0;font-size:15px;min-height:50px;background:#1b1713e6;backdrop-filter:blur(4px)}
+#hud .row button.act{background:var(--lamp);color:#1a1209}
+#phr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;pointer-events:auto}
+#phr button{font:14px/1.1 "PT Sans",sans-serif;min-height:42px;padding:4px 6px;background:#0d1d12ee;color:var(--crt);border-color:#1f5a33}
+#sub{position:fixed;left:12px;right:12px;top:calc(96px + env(safe-area-inset-top));z-index:6;text-align:center;pointer-events:none}
+#sub div{display:inline-block;font:16px "PT Mono",monospace;background:#000b;color:var(--crt);padding:8px 12px;border-radius:8px;margin:2px;text-shadow:0 0 6px #86ffa688}
+#sub div.me{color:var(--lamp);text-shadow:none}
+#toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;pointer-events:none;opacity:0;transition:opacity .3s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+.list{display:flex;flex-direction:column;gap:6px}
+.list div{display:flex;justify-content:space-between;gap:10px;font-size:15px;border-bottom:1px solid var(--line);padding:6px 0}
+.list div b{color:var(--lamp)}
+</style>
+
+<!-- меню -->
+<div class="scr" id="menu">
+  <div class="wrap">
+    <div class="hero">
+      <h1>Связь<br>с поверхностью</h1>
+      <p>Один поднимается наверх в противогазе. Другой остаётся у рации и видит то, чего не видит он.</p>
+    </div>
+    <div class="col">
+      <button class="main" id="bHost">Создать связь</button>
+      <button id="bJoinOpen">Подключиться по коду</button>
+      <button id="bSolo">Играть одному</button>
+    </div>
+    <p class="muted" style="text-align:center">Прогресс станции сохраняется у вас обоих. Можно созвониться в Telegram и играть голосом.</p>
+  </div>
+</div>
+
+<div class="scr" id="lobby" hidden>
+  <div class="wrap">
+    <div class="hero"><h2>Частота связи</h2></div>
+    <div class="big" id="lCode">····</div>
+    <p class="muted" id="lStatus" style="text-align:center">Настраиваем рацию…</p>
+    <div class="col">
+      <button class="main" id="bInvite">Позвать друга</button>
+      <button id="bCopy">Скопировать код</button>
+      <button id="bToStation">На станцию без него</button>
+      <button id="bBack1">Назад</button>
+    </div>
+  </div>
+</div>
+
+<div class="scr" id="joinv" hidden>
+  <div class="wrap">
+    <div class="hero"><h2>Подключиться</h2></div>
+    <input class="code" id="jCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="КОД">
+    <p class="muted" id="jStatus" style="text-align:center">Код из 4 букв видит тот, кто создал связь.</p>
+    <div class="col"><button class="main" id="bJoin">Подключиться</button><button id="bBack2">Назад</button></div>
+  </div>
+</div>
+
+<!-- станция -->
+<div class="scr" id="station" hidden>
+  <div class="wrap" id="stWrap"></div>
+</div>
+
+<!-- интерфейс вылазки -->
+<div id="hud" hidden></div>
+<div id="sub"></div>
+
+<div class="ov" id="pop" hidden><div class="box" id="popBox"></div></div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+// ===== НАСТРОЙКА: имя бота без @ и короткое имя Mini App из @BotFather =====
+const CONFIG = { BOT: '', APP: 'metro' };
+// ===========================================================================
+
+const tg = window.Telegram && window.Telegram.WebApp;
+try { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); tg.setHeaderColor('#0f0d0b'); tg.setBackgroundColor('#0f0d0b'); } catch (e) {}
+const haptic = s => { try { tg.HapticFeedback.impactOccurred(s); } catch (e) { try { navigator.vibrate && navigator.vibrate(s === 'heavy' ? 40 : 12); } catch (_) {} } };
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ri = (R, a, b) => a + Math.floor(R() * (b - a + 1));
+const pick = (R, arr) => arr[Math.floor(R() * arr.length)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ================= МИР И СЮЖЕТ =================
+const DIST = {
+  okraina: { name: 'Окраина', seed: 1103, danger: 1, anoms: 18, muts: 6, mt: [0, 0, 1], notes: ['n1', 'n2', 'n3'], desc: 'Пятиэтажки и гаражи. Здесь пропала группа Седого.' },
+  prospekt: { name: 'Проспект Мира', seed: 2207, danger: 2, anoms: 26, muts: 9, mt: [0, 1, 1], notes: ['n4', 'n5', 'n6'], desc: 'Широкий проспект к НИИ. Площадь кишит «жарками».' },
+  nii: { name: 'НИИ «Рассвет»', seed: 3301, danger: 3, anoms: 32, muts: 12, mt: [0, 1, 2], notes: ['n7', 'n8'], desc: 'Корпуса института. Внутри темнее, чем в туннелях.' }
+};
+const DORDER = ['okraina', 'prospekt', 'nii'];
+const NOTES = {
+  n1: { t: 'Дневник Седого, лист 1', x: 'День 3. Фильтры жрёт как не в себя, ветер с запада. Мишка нашёл на почте старый приёмник. Ночью он поймал голос. Женский. Голос считал цифры.' },
+  n2: { t: 'Дневник Седого, лист 2', x: 'Цифры повторяются каждую ночь. Мишка говорит, это шифр, старый армейский: буквы сдвинуты по алфавиту. Я в этом не понимаю. Собаки воют всё ближе.' },
+  n3: { t: 'Лист 3, почерк неровный', x: 'Ключ — семёрка. Всегда семёрка, так нас учили на курсах связи. Передайте на «Зарю»: идём к голосу. Если не вернёмся — не ищите. Лёха.' },
+  n4: { t: 'Записка на двери аптеки', x: 'Седой ранен. Ушли к НИИ в обход площади, там «жарки». Мишка уверен, что голос нас ждёт. — М.' },
+  n5: { t: 'Пропуск сотрудника НИИ', x: 'НИИ «Рассвет». Лаборатория атмосферной фильтрации. На обороте детской рукой нарисована рыжая лиса — как на гербе у входа.' },
+  n6: { t: 'Листок с частотами', x: 'Новый сигнал шифруем словом. Слово — зверь с нашего герба. Кто прочтёт, тот найдёт дорогу внутрь. — Н.' },
+  n7: { t: 'Журнал дежурного', x: 'Мы построили фильтры, которые чистят воздух навсегда. Наверху это поняли не все. Двери держим запертыми. Голос в эфире — приманка. Простите.' },
+  n8: { t: 'Последний лист Седого', x: 'Мишку забрали. Внутри живые, но это уже не люди. Код от гермодвери — слово, с которого всё началось для нас. Не открывайте её.' }
+};
+const AB = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+const MSGS = {
+  m1: { need: ['n1', 'n2', 'n3'], mode: 'shift', key: 7, plain: 'ВСЕМ КТО СЛЫШИТ. НИИ РАССВЕТ НА ПРОСПЕКТЕ МИРА. ЕСТЬ ЖИВЫЕ. ЕСТЬ ВОЗДУХ. ИДИТЕ НА СИГНАЛ.', hint: 'Буквы сдвинуты по алфавиту. Ключ — число. Подсказка в записках Седого.', unlock: 'prospekt' },
+  m2: { need: ['n4', 'n5', 'n6'], mode: 'word', key: 'ЛИСА', plain: 'ВХОД ЧЕРЕЗ КОТЕЛЬНУЮ. ВНИЗУ ФИЛЬТРЫ НАВСЕГДА. НО ОНИ НЕ ДОЛЖНЫ УЗНАТЬ.', hint: 'Шифр по слову. Какое слово — ищите в записках с Проспекта.', unlock: 'nii' },
+  m3: { need: ['n7', 'n8'], mode: 'word', key: 'ЗАРЯ', plain: 'ГЕРМОДВЕРЬ ОТКРЫТА. МЫ ЗНАЕМ, ОТКУДА ВЫ. ЖДИТЕ НАС НА ЗАРЕ.', hint: 'Шифр по слову. С чего всё началось для вас?', unlock: null }
+};
+const CHAPTERS = [
+  null,
+  { t: 'Глава 1. Тихий эфир', x: 'Третью неделю на частоте станции — тишина. Совет отправляет вас на Окраину: там пропала группа Лёхи Седого. Найдите, что от них осталось.', d: 'okraina', m: 'm1' },
+  { t: 'Глава 2. Голос', x: 'Голос настоящий. До НИИ «Рассвет» далеко, но Проспект Мира ведёт прямо к нему. Ищите следы группы Седого.', d: 'prospekt', m: 'm2' },
+  { t: 'Глава 3. Рассвет', x: 'Вход через котельную. Кто такие «они», неизвестно. Найдите, что случилось с Мишкой.', d: 'nii', m: 'm3' },
+  { t: 'Конец первой части', x: 'Кто-то открыл гермодверь — и знает, где ваша станция. Продолжение следует…', d: null, m: null }
+];
+const UPS = {
+  mask: { n: 'Мастерская фильтров', d: 'Фильтр держится дольше: +30% за уровень.' },
+  gun: { n: 'Оружейная', d: 'Урон оружия: +35% за уровень.' },
+  radio: { n: 'Радиорубка', d: '1: радар чаще. 2: связист видит тайники. 3: мутанты на радаре всегда.' },
+  med: { n: 'Лазарет', d: '+20 к здоровью за уровень, аптечки лечат сильнее.' }
+};
+const UPCOST = [8, 18, 32];
+const MUT = [
+  { n: 'собака', hp: 30, sp: 3.2, dmg: 8, r: .32, c: '#7a5a44' },
+  { n: 'упырь', hp: 60, sp: 2.1, dmg: 14, r: .38, c: '#6c7462' },
+  { n: 'громила', hp: 150, sp: 1.5, dmg: 26, r: .48, c: '#5a4a52' }
+];
+const BNAMES = [['Аптека', 'med'], ['Поликлиника', 'med'], ['Гараж', 'parts'], ['Котельная', 'parts'], ['Почта', 'mix'], ['Гастроном', 'mix'], ['Школа', 'mix'], ['Отдел милиции', 'ammo'], ['Жилой дом', 'mix'], ['Жилой дом', 'mix'], ['Общежитие', 'mix'], ['Склад', 'parts'], ['Военкомат', 'ammo'], ['Лаборатория', 'med']];
+const OPH = ['Стой!', 'Назад!', 'Аномалия впереди', 'Обходи слева', 'Обходи справа', 'Мутанты рядом', 'Чисто, иди', 'Там тайник', 'Уходи к метро!'];
+const SPH = ['Понял', 'Что впереди?', 'Нужна помощь!', 'Тут что-то есть', 'Иду назад', 'Фильтры кончаются'];
+
+// ================= СОХРАНЕНИЕ =================
+const NEWSAVE = () => ({ v: 1, res: { parts: 10, ammo: 40, filt: 4, med: 2 }, up: { mask: 0, gun: 0, radio: 0, med: 0 }, ch: 1, dist: ['okraina'], notes: [], inter: [], solved: [], sorties: 0, deaths: 0 });
+let SAVE = NEWSAVE();
+function persist() {
+  const j = JSON.stringify(SAVE);
+  try { localStorage.setItem('metro_save', j); } catch (e) {}
+  try { tg && tg.CloudStorage && tg.CloudStorage.setItem('metro_save', j, () => {}); } catch (e) {}
+}
+function loadSave() {
+  try { const j = localStorage.getItem('metro_save'); if (j) SAVE = Object.assign(NEWSAVE(), JSON.parse(j)); } catch (e) {}
+  try {
+    tg && tg.CloudStorage && tg.CloudStorage.getItem('metro_save', (err, j) => {
+      if (err || !j) return;
+      try { const s = JSON.parse(j); if (s.v > SAVE.v) { SAVE = Object.assign(NEWSAVE(), s); persist(); if (mode === 'station') renderStation(); } } catch (e) {}
+    });
+  } catch (e) {}
+}
+loadSave();
+
+// ================= СЕТЬ =================
+const LOCAL = /[?&]local/.test(location.search); // тест в двух вкладках одного браузера
+let isHost = true, partner = false, partnerName = '', code = '', peer = null, conn = null, bc = null;
+const myName = (() => { try { return tg.initDataUnsafe.user.first_name || 'Напарник'; } catch (e) { return 'Напарник'; } })();
+const PFX = 'metro-bb-v1-';
+const CABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const genCode = () => Array.from({ length: 4 }, () => CABC[Math.random() * CABC.length | 0]).join('');
+function send(o) {
+  if (LOCAL) { bc && bc.postMessage(o); return; }
+  if (conn && conn.open) { try { conn.send(o); } catch (e) {} }
+}
+function netReset() {
+  try { conn && conn.close(); } catch (e) {} try { peer && peer.destroy(); } catch (e) {} try { bc && bc.close(); } catch (e) {}
+  conn = peer = bc = null; partner = false;
+}
+function onPartnerUp() {
+  partner = true; haptic('medium'); toast('Связь установлена');
+  send({ t: 'hello', name: myName, save: SAVE });
+  if (mode === 'lobby' || mode === 'join') { mode = 'station'; showStation(); }
+  if (mode === 'station') renderStation();
+}
+function onPartnerDown() {
+  if (!partner) return; partner = false; toast('Связь с напарником потеряна');
+  if (mode === 'sortie') {
+    if (S && S.role === 'operator') { if (isHost) { finishSortie({ died: false, lost: true, loot: {}, kit: S.kit0, notes: [] }); } else { endToStation(); } }
+    else if (S) { S.solo = true; }
+  }
+  if (!isHost) { isHost = true; }
+  if (mode === 'station') renderStation();
+}
+function startHost() {
+  netReset(); isHost = true; code = genCode(); mode = 'lobby'; show('lobby');
+  $('lCode').textContent = code; $('lStatus').textContent = 'Настраиваем рацию…';
+  if (LOCAL) { bc = new BroadcastChannel('metro-' + code); bc.onmessage = e => onMsg(e.data); $('lStatus').textContent = 'Тестовый режим: открой вторую вкладку и введи код.'; return; }
+  if (!window.Peer) { $('lStatus').textContent = 'Сетевая библиотека не загрузилась. Проверь интернет.'; return; }
+  peer = new Peer(PFX + code, { debug: 0 });
+  peer.on('open', () => { $('lStatus').textContent = 'Ждём напарника. Отправь ему приглашение или код.'; });
+  peer.on('error', e => { if (e.type === 'unavailable-id') { startHost(); return; } toast('Сеть: ' + (e.type || 'ошибка')); });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  peer.on('connection', c => {
+    if (conn && conn.open) { c.on('open', () => c.close()); return; }
+    conn = c;
+    c.on('open', onPartnerUp);
+    c.on('data', onMsg);
+    c.on('close', () => { if (conn === c) { conn = null; onPartnerDown(); } });
+  });
+}
+function startJoin(c) {
+  c = (c || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (c.length !== 4) { $('jStatus').textContent = 'Нужно ровно 4 буквы.'; return; }
+  netReset(); isHost = false; code = c; mode = 'join'; show('joinv'); $('jCode').value = c;
+  $('jStatus').textContent = 'Ищем частоту ' + c + '…';
+  if (LOCAL) { bc = new BroadcastChannel('metro-' + c); bc.onmessage = e => onMsg(e.data); bc.postMessage({ t: 'knock' }); setTimeout(() => { if (!partner) $('jStatus').textContent = 'Никто не ответил. Проверь код.'; }, 3000); return; }
+  if (!window.Peer) { $('jStatus').textContent = 'Сетевая библиотека не загрузилась. Проверь интернет.'; return; }
+  peer = new Peer({ debug: 0 });
+  const ft = setTimeout(() => { if (!partner) $('jStatus').textContent = 'Долго нет ответа. Проверь код или попробуй ещё раз.'; }, 12000);
+  peer.on('open', () => {
+    conn = peer.connect(PFX + c, { reliable: true, serialization: 'json' });
+    conn.on('open', () => { clearTimeout(ft); onPartnerUp(); });
+    conn.on('data', onMsg);
+    conn.on('close', () => { conn = null; onPartnerDown(); });
+  });
+  peer.on('error', e => { if (mode === 'join') $('jStatus').textContent = e.type === 'peer-unavailable' ? 'Частота ' + c + ' молчит. Проверь код.' : 'Ошибка сети: ' + (e.type || ''); });
+}
+function inviteLink() {
+  if (CONFIG.BOT) return 'https://t.me/' + CONFIG.BOT + '/' + CONFIG.APP + '?startapp=' + code;
+  return location.href.split('#')[0] + '#' + code;
+}
+
+function onMsg(d) {
+  if (!d || typeof d !== 'object') return;
+  switch (d.t) {
+    case 'knock': if (LOCAL && isHost && !partner) onPartnerUp(); break; // только тест
+    case 'hello':
+      partnerName = String(d.name || 'Напарник').slice(0, 20);
+      if (LOCAL && !partner) { partner = true; send({ t: 'hello', name: myName, save: SAVE }); if (mode === 'join') { mode = 'station'; showStation(); } }
+      if (isHost && d.save && d.save.v > SAVE.v) SAVE = Object.assign(NEWSAVE(), d.save);
+      if (isHost) { persist(); send({ t: 'save', save: SAVE }); }
+      if (mode === 'station') renderStation();
+      break;
+    case 'save': if (!isHost) { SAVE = Object.assign(NEWSAVE(), d.save); persist(); if (mode === 'station') renderStation(); } break;
+    case 'act': if (isHost) applyAct(d.a); break;
+    case 'go': if (!isHost) beginSortie(d.g); break;
+    case 'st': if (S && S.role === 'operator') opState(d); break;
+    case 'ev': onEv(d.e); break;
+    case 'radio': radioIn(d.txt, false); break;
+    case 'ping': if (S && S.role === 'stalker') { S.ping = { x: d.x, y: d.y, t: 6 }; sfxRadio(); haptic('light'); } break;
+    case 'down': if (S) { S.downed = d; showDowned(); } break;
+    case 'deb': showDebrief(d.lines); break;
+    case 'toast': toast(d.x); break;
+  }
+}
+function doAct(a) { if (isHost) applyAct(a); else send({ t: 'act', a }); }
+function syncSave() { SAVE.v++; persist(); send({ t: 'save', save: SAVE }); if (mode === 'station') renderStation(); }
+
+// ================= ЛОГИКА СТАНЦИИ (у хоста) =================
+let pendingDown = null, interTimer = 0;
+function interReady() {
+  const c = CHAPTERS[SAVE.ch]; if (!c || !c.m) return null;
+  const M = MSGS[c.m];
+  return (!SAVE.inter.includes(c.m) && M.need.every(n => SAVE.notes.includes(n))) ? c.m : null;
+}
+function applyAct(a) {
+  if (!a) return;
+  if (a.a === 'build') {
+    const lv = SAVE.up[a.id]; if (lv == null || lv >= 3) return;
+    const cost = UPCOST[lv]; if (SAVE.res.parts < cost) return;
+    SAVE.res.parts -= cost; SAVE.up[a.id]++; syncSave(); broadcastToast('Построено: ' + UPS[a.id].n + ', ур. ' + SAVE.up[a.id]);
+  } else if (a.a === 'go') {
+    if (mode === 'sortie' || !SAVE.dist.includes(a.dist)) return;
+    const stalker = partner ? a.stalker : 'host';
+    const kit = { filt: Math.min(SAVE.res.filt, 3), ammo: Math.min(SAVE.res.ammo, 45), med: Math.min(SAVE.res.med, 2) };
+    SAVE.res.filt -= kit.filt; SAVE.res.ammo -= kit.ammo; SAVE.res.med -= kit.med; SAVE.sorties++;
+    const g = { dist: a.dist, seed: Math.random() * 1e9 | 0, stalker, kit, notes: DIST[a.dist].notes.filter(n => !SAVE.notes.includes(n)), up: Object.assign({}, SAVE.up), inter: interReady() };
+    syncSave(); send({ t: 'go', g }); beginSortie(g);
+    clearTimeout(interTimer);
+    if (g.inter) interTimer = setTimeout(() => { if (mode === 'sortie' && !SAVE.inter.includes(g.inter)) { SAVE.inter.push(g.inter); syncSave(); const e = { k: 'inter', id: g.inter }; send({ t: 'ev', e }); onEv(e); } }, 40000 + Math.random() * 40000);
+  } else if (a.a === 'end') {
+    if (a.died) { pendingDown = a; const m = { t: 'down', solo: !partner }; send(m); if (S) { S.downed = m; showDowned(); } if (!partner) setTimeout(() => applyAct({ a: 'rescue', yes: false }), 50); return; }
+    finishSortie(a);
+  } else if (a.a === 'rescue') {
+    if (!pendingDown) return;
+    const p = pendingDown; pendingDown = null;
+    let saved = false;
+    if (a.yes && SAVE.res.parts >= 6) { SAVE.res.parts -= 6; saved = true; }
+    finishSortie(Object.assign({}, p, { rescued: saved }));
+  } else if (a.a === 'solve') {
+    const M = MSGS[a.id]; if (!M || SAVE.solved.includes(a.id)) return;
+    SAVE.solved.push(a.id);
+    if (M.unlock && !SAVE.dist.includes(M.unlock)) SAVE.dist.push(M.unlock);
+    if (CHAPTERS[SAVE.ch] && CHAPTERS[SAVE.ch].m === a.id) SAVE.ch++;
+    syncSave(); broadcastToast('Шифровка разгадана! ' + (CHAPTERS[SAVE.ch] ? CHAPTERS[SAVE.ch].t : ''));
+  }
+}
+function broadcastToast(x) { toast(x); send({ t: 'toast', x }); }
+function finishSortie(a) {
+  clearTimeout(interTimer);
+  const lines = [];
+  const L = a.loot || {}, K = a.kit || {};
+  for (const n of a.notes || []) if (NOTES[n] && !SAVE.notes.includes(n)) SAVE.notes.push(n);
+  if (a.lost) { lines.push('Связь со сталкером потеряна. Снаряжение пропало.'); }
+  else if (a.died && !a.rescued) { SAVE.deaths++; lines.push('Сталкер не вернулся сам. Добыча и снаряжение остались наверху.'); }
+  else {
+    const k = a.died ? .5 : 1;
+    if (a.died) { SAVE.deaths++; lines.push('Спасатели вытащили сталкера. Удалось забрать половину добычи.'); }
+    else lines.push('Сталкер вернулся на станцию.');
+    const add = { parts: Math.floor((L.parts || 0) * k), ammo: Math.floor((L.ammo || 0) * k) + (a.died ? 0 : (K.ammo || 0)), filt: Math.floor((L.filt || 0) * k) + (a.died ? 0 : (K.filt || 0)), med: Math.floor((L.med || 0) * k) + (a.died ? 0 : (K.med || 0)) };
+    for (const r in add) SAVE.res[r] += add[r];
+    lines.push('Детали +' + add.parts + ', патроны +' + add.ammo + ', фильтры +' + add.filt + ', аптечки +' + add.med);
+  }
+  if ((a.notes || []).length) lines.push('Найдено записок: ' + a.notes.length + '. Они в журнале станции.');
+  const ir = interReady();
+  if (ir) { SAVE.inter.push(ir); lines.push('Радиорубка поймала зашифрованный сигнал! Откройте «Эфир».'); }
+  if (SAVE.res.filt < 1 || SAVE.res.ammo < 12) { SAVE.res.filt = Math.max(1, SAVE.res.filt); SAVE.res.ammo = Math.max(12, SAVE.res.ammo); lines.push('Совет станции выдал паёк из резерва: фильтр и патроны.'); }
+  syncSave(); send({ t: 'deb', lines }); showDebrief(lines);
+}
+
+// ================= ГЕНЕРАЦИЯ КАРТЫ =================
+const MW = 40, MH = 40;
+const T = { ROAD: 0, WALL: 1, FLOOR: 2, RUBBLE: 3, GRASS: 4, TREE: 5, CAR: 6, ENTR: 7, DOOR: 8, DEB: 9 };
+const PASS = [1, 0, 1, 0, 1, 0, 0, 1, 1, 1];
+const ENT = { x: 20, y: 30 };
+function genMap(g) {
+  const D = DIST[g.dist], R = rng(D.seed), Q = rng(g.seed);
+  const t = new Uint8Array(MW * MH), id = (x, y) => y * MW + x;
+  const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < MW && y < MH) t[id(x, y)] = v; };
+  const bld = [];
+  for (let by = 0; by < 4; by++) for (let bx = 0; bx < 4; bx++) {
+    const x0 = bx * 10 + 2, y0 = by * 10 + 2, roll = R();
+    if (roll < .68) {
+      const w = ri(R, 5, 8), h = ri(R, 5, 8), x = x0 + ri(R, 0, 8 - w), y = y0 + ri(R, 0, 8 - h);
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set(xx, yy, (xx === x || yy === y || xx === x + w - 1 || yy === y + h - 1) ? T.WALL : T.FLOOR);
+      // двери к ближайшей дороге
+      const doors = [];
+      doors.push(R() < .5 ? [x + ri(R, 1, w - 2), y + h - 1] : [x + ri(R, 1, w - 2), y]);
+      doors.push(R() < .5 ? [x, y + ri(R, 1, h - 2)] : [x + w - 1, y + ri(R, 1, h - 2)]);
+      for (const [dx, dy] of doors) { set(dx, dy, T.DOOR); }
+      // проломы
+      if (R() < .5) set(x + ri(R, 1, w - 2), R() < .5 ? y : y + h - 1, T.FLOOR);
+      // выход от двери к дороге
+      for (const [dx, dy] of doors) {
+        let vx = dx === x ? -1 : dx === x + w - 1 ? 1 : 0, vy = dy === y ? -1 : dy === y + h - 1 ? 1 : 0, cx = dx + vx, cy = dy + vy;
+        while (cx >= 0 && cy >= 0 && cx < MW && cy < MH && t[id(cx, cy)] !== T.ROAD && cx % 10 >= 2 && cy % 10 >= 2) { if (t[id(cx, cy)] === 0) break; set(cx, cy, T.GRASS); cx += vx; cy += vy; }
+      }
+      const nm = pick(R, BNAMES);
+      for (let i = 0; i < 2 + (R() < .3 ? 1 : 0); i++) { const xx = x + ri(R, 1, w - 2), yy = y + ri(R, 1, h - 2); if (t[id(xx, yy)] === T.FLOOR && R() < .25) set(xx, yy, T.DEB); }
+      bld.push({ x, y, w, h, name: nm[0], kind: nm[1] });
+      // заполнить остаток квартала травой/обломками
+      for (let yy = y0; yy < y0 + 8; yy++) for (let xx = x0; xx < x0 + 8; xx++) if (t[id(xx, yy)] === 0 && !(xx >= x && xx < x + w && yy >= y && yy < y + h)) set(xx, yy, R() < .07 ? T.TREE : R() < .1 ? T.DEB : T.GRASS);
+    } else if (roll < .84) {
+      for (let yy = y0; yy < y0 + 8; yy++) for (let xx = x0; xx < x0 + 8; xx++) set(xx, yy, R() < .14 ? T.TREE : R() < .1 ? T.DEB : T.GRASS);
+    } else {
+      for (let yy = y0; yy < y0 + 8; yy++) for (let xx = x0; xx < x0 + 8; xx++) set(xx, yy, R() < .26 ? T.RUBBLE : R() < .3 ? T.DEB : T.FLOOR);
+    }
+  }
+  // дороги: x%10<2 или y%10<2 остаются ROAD (0). Машины только на одной полосе.
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const onV = x % 10 < 2, onH = y % 10 < 2;
+    if ((onV || onH) && t[id(x, y)] === 0) {
+      if (onV && !onH && x % 10 === 0 && R() < .1) set(x, y, T.CAR);
+      else if (onH && !onV && y % 10 === 0 && R() < .1) set(x, y, T.CAR);
+    }
+  }
+  for (let i = 0; i < MW; i++) { set(i, 0, T.RUBBLE); set(i, MH - 1, T.RUBBLE); set(0, i, T.RUBBLE); set(MW - 1, i, T.RUBBLE); }
+  // вход в метро
+  for (let y = ENT.y - 1; y <= ENT.y + 1; y++) for (let x = ENT.x - 1; x <= ENT.x + 1; x++) if (!PASS[t[id(x, y)]]) set(x, y, T.ROAD);
+  set(ENT.x, ENT.y, T.ENTR);
+  const pass = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && PASS[t[id(x, y)]];
+  // связность: оставить только достижимое от входа
+  const dist = bfs(t, ENT.x, ENT.y, null);
+  for (let i = 0; i < MW * MH; i++) if (PASS[t[i]] && dist[i] < 0) t[i] = (t[i] === T.FLOOR || t[i] === T.DEB) ? T.RUBBLE : T.TREE;
+  // радиация (постоянная для района)
+  const rad = [];
+  for (let i = 0; i < 3 + D.danger; i++) rad.push({ x: ri(R, 3, MW - 4) + .5, y: ri(R, 3, MH - 12) + .5, r: 2.5 + R() * 3.5, s: .6 + R() * .8 });
+  // тайники
+  const conts = [];
+  const far = bld.slice().sort((a, b) => Math.hypot(b.x - ENT.x, b.y - ENT.y) - Math.hypot(a.x - ENT.x, a.y - ENT.y));
+  for (const b of bld) {
+    const n = ri(Q, 1, 3);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 12; k++) {
+        const x = b.x + ri(Q, 1, b.w - 2), y = b.y + ri(Q, 1, b.h - 2);
+        if (t[id(x, y)] === T.FLOOR && dist[id(x, y)] > 0 && !conts.some(c => c.x === x && c.y === y)) { conts.push(mkCont(x, y, b.kind, D.danger, Q)); break; }
+      }
+    }
+  }
+  for (let i = 0; i < 5; i++) { // тайники на улице
+    const x = ri(Q, 2, MW - 3), y = ri(Q, 2, MH - 3);
+    if (pass(x, y) && t[id(x, y)] !== T.ENTR && Math.hypot(x - ENT.x, y - ENT.y) > 4) conts.push(mkCont(x, y, 'mix', D.danger, Q));
+  }
+  // записки — в дальних зданиях
+  (g.notes || []).forEach((n, i) => {
+    const b = far[(i * 2) % Math.max(1, far.length)];
+    if (!b) return;
+    let c = conts.find(c => !c.note && c.x > b.x && c.x < b.x + b.w - 1 && c.y > b.y && c.y < b.y + b.h - 1);
+    if (!c) { for (let k = 0; k < 30 && !c; k++) { const x = b.x + 1 + (k % Math.max(1, b.w - 2)), y = b.y + 1 + ((k / Math.max(1, b.w - 2)) | 0) % Math.max(1, b.h - 2); if (t[id(x, y)] === T.FLOOR && dist[id(x, y)] > 0) { c = mkCont(x, y, b.kind, D.danger, Q); conts.push(c); } } }
+    if (c) c.note = n;
+  });
+  // аномалии
+  const anoms = [];
+  for (let k = 0; anoms.length < D.anoms && k < 2000; k++) {
+    const x = ri(Q, 1, MW - 2), y = ri(Q, 1, MH - 2), tt = t[id(x, y)];
+    if (!pass(x, y) || tt === T.ENTR || tt === T.DOOR || Math.hypot(x - ENT.x, y - ENT.y) < 5 || anoms.some(a => a.x === x && a.y === y) || conts.some(c => c.x === x && c.y === y)) continue;
+    anoms.push({ x, y, ty: Q() < .5 ? 0 : 1, known: false, cd: 0 });
+  }
+  // мутанты
+  const muts = [];
+  for (let k = 0; muts.length < D.muts && k < 2000; k++) {
+    const x = ri(Q, 1, MW - 2), y = ri(Q, 1, MH - 2);
+    if (!pass(x, y) || Math.hypot(x - ENT.x, y - ENT.y) < 12 || anoms.some(a => a.x === x && a.y === y)) continue;
+    const ty = pick(Q, D.mt), M = MUT[ty];
+    const pack = ty === 0 ? 2 : 1;
+    for (let p = 0; p < pack && muts.length < D.muts; p++) muts.push({ x: x + .5, y: y + .5, tx: x, ty0: y, ty, hp: M.hp, aw: false, at: 0, wt: 0, id: muts.length, dead: false });
+  }
+  return { t, bld, conts, anoms, muts, rad, id };
+}
+function mkCont(x, y, kind, danger, Q) {
+  const L = { parts: ri(Q, 1, 4) + danger, ammo: 0, filt: 0, med: 0 };
+  if (Q() < (kind === 'ammo' ? .9 : .45)) L.ammo = ri(Q, 4, 10);
+  if (Q() < (kind === 'med' ? .5 : .2)) L.filt = 1;
+  if (Q() < (kind === 'med' ? .45 : .12)) L.med = 1;
+  if (kind === 'parts') L.parts += ri(Q, 2, 4);
+  return { x, y, loot: L, open: false, note: null, kind: Q() < .5 ? 0 : 1 };
+}
+function bfs(t, sx, sy, block) {
+  const d = new Int16Array(MW * MH).fill(-1), q = new Int16Array(MW * MH * 2); let h = 0, e = 0;
+  d[sy * MW + sx] = 0; q[e++] = sx; q[e++] = sy;
+  while (h < e) {
+    const x = q[h++], y = q[h++], cd = d[y * MW + x];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const i = ny * MW + nx; if (d[i] >= 0 || !PASS[t[i]] || (block && block[i])) continue;
+      d[i] = cd + 1; q[e++] = nx; q[e++] = ny;
+    }
+  }
+  return d;
+}
+
+// ================= ГРАФИКА КАРТЫ =================
+const TS = 32;
+function prerenderStalker(M, seed) {
+  const c = document.createElement('canvas'); c.width = MW * TS; c.height = MH * TS;
+  const x = c.getContext('2d'), R = rng(seed);
+  const spk = (n, col, s) => { for (let i = 0; i < n; i++) { x.fillStyle = col; x.fillRect(R() * TS, R() * TS, s, s); } };
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const v = M.t[ty * MW + tx];
+    x.save(); x.translate(tx * TS, ty * TS);
+    const base = { 0: '#2b2a27', 1: '#4e463f', 2: '#38312a', 3: '#2b2a27', 4: '#262c22', 5: '#262c22', 6: '#2b2a27', 7: '#2b2a27', 8: '#38312a', 9: '#33302a' }[v];
+    x.fillStyle = base; x.fillRect(0, 0, TS, TS);
+    if (v === 0 || v === 3 || v === 6 || v === 7) { spk(10, 'rgba(255,255,255,.04)', 2); spk(8, 'rgba(0,0,0,.18)', 3); if ((tx % 10 === 1) && ty % 4 === 0 && ty % 10 > 1) { x.fillStyle = 'rgba(210,200,170,.18)'; x.fillRect(TS - 3, 6, 3, 18); } if ((ty % 10 === 1) && tx % 4 === 0 && tx % 10 > 1) { x.fillStyle = 'rgba(210,200,170,.18)'; x.fillRect(6, TS - 3, 18, 3); } }
+    if (v === 2 || v === 8 || v === 9) { x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 1; x.strokeRect(.5, .5, TS / 2, TS / 2); x.strokeRect(TS / 2 + .5, TS / 2 + .5, TS / 2, TS / 2); spk(6, 'rgba(0,0,0,.25)', 3); }
+    if (v === 4 || v === 5) { for (let i = 0; i < 7; i++) { x.strokeStyle = R() < .5 ? '#4a4a32' : '#3a3d2a'; x.lineWidth = 1.2; const a = R() * TS, b = R() * TS; x.beginPath(); x.moveTo(a, b); x.lineTo(a + R() * 4 - 2, b - 5); x.stroke(); } }
+    if (v === 1) { x.fillStyle = '#625850'; x.fillRect(0, 0, TS, TS - 8); x.fillStyle = '#2a241f'; x.fillRect(0, TS - 8, TS, 8); spk(5, 'rgba(0,0,0,.3)', 3); x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, TS, 3); }
+    if (v === 3) { for (let i = 0; i < 5; i++) { x.fillStyle = R() < .5 ? '#5a534b' : '#46403a'; x.beginPath(); x.arc(4 + R() * 24, 4 + R() * 24, 4 + R() * 6, 0, 7); x.fill(); } }
+    if (v === 5) { x.strokeStyle = '#1a1612'; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 6; i++) { const a = R() * 6.28; x.moveTo(16, 16); x.lineTo(16 + Math.cos(a) * 15, 16 + Math.sin(a) * 15); } x.stroke(); x.fillStyle = '#1a1612'; x.beginPath(); x.arc(16, 16, 5, 0, 7); x.fill(); }
+    if (v === 6) { x.fillStyle = pick(R, ['#5c2e22', '#3c4a52', '#4a4a3a', '#5a5048']); x.fillRect(3, 4, 26, 24); x.fillStyle = '#1c1c1c'; x.fillRect(6, 8, 20, 6); x.fillRect(6, 19, 20, 5); spk(4, '#7a3a1a', 3); }
+    if (v === 7) { x.fillStyle = '#1a1714'; x.fillRect(2, 2, 28, 28); for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(4, 6 + i * 5, 24, 2); } x.fillStyle = '#b23b2b'; x.beginPath(); x.arc(16, 16, 9, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 12px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('М', 16, 17); }
+    if (v === 8) { x.fillStyle = '#5a3c22'; x.fillRect(6, 13, 20, 6); }
+    if (v === 9) { for (let i = 0; i < 4; i++) { x.fillStyle = pick(R, ['#4a3a2a', '#55504a', '#2e2a24']); x.fillRect(R() * 26, R() * 26, 3 + R() * 6, 2 + R() * 4); } }
+    spk(3, 'rgba(200,200,190,.08)', 2); // пепел
+    x.restore();
+  }
+  return c;
+}
+const OS = 14;
+function prerenderOperator(M) {
+  const c = document.createElement('canvas'); c.width = MW * OS; c.height = MH * OS;
+  const x = c.getContext('2d');
+  x.fillStyle = '#021208'; x.fillRect(0, 0, c.width, c.height);
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const v = M.t[ty * MW + tx], px = tx * OS, py = ty * OS;
+    if (v === 0 || v === 7 || v === 6 || v === 3) { x.fillStyle = '#06251a'; x.fillRect(px, py, OS, OS); }
+    if (v === 2 || v === 8 || v === 9) { x.fillStyle = '#0a2a18'; x.fillRect(px, py, OS, OS); }
+    if (v === 1) { x.fillStyle = '#2f9a55'; x.fillRect(px + 1, py + 1, OS - 2, OS - 2); }
+    if (v === 3) { x.fillStyle = '#1d5a33'; x.fillRect(px + 3, py + 3, OS - 6, OS - 6); }
+    if (v === 5) { x.strokeStyle = '#1d6a3a'; x.beginPath(); x.arc(px + OS / 2, py + OS / 2, OS / 3, 0, 7); x.stroke(); }
+    if (v === 6) { x.strokeStyle = '#2f9a55'; x.strokeRect(px + 2.5, py + 3.5, OS - 5, OS - 7); }
+    if (v === 8) { x.fillStyle = '#86ffa6'; x.fillRect(px + 4, py + 5, OS - 8, OS - 10); }
+  }
+  x.strokeStyle = 'rgba(134,255,166,.07)'; x.lineWidth = 1;
+  for (let i = 0; i <= MW; i += 5) { x.beginPath(); x.moveTo(i * OS + .5, 0); x.lineTo(i * OS + .5, c.height); x.stroke(); x.beginPath(); x.moveTo(0, i * OS + .5); x.lineTo(c.width, i * OS + .5); x.stroke(); }
+  return c;
+}
+
+// ================= ЗВУК =================
+let ac = null, noiseBuf = null;
+function audioInit() {
+  if (ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) {}
+}
+function noise(dur, f, q, vol, type) {
+  if (!ac) return; const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const fl = ac.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
+  const g = ac.createGain(); const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(ac.destination); s.start(t, Math.random() * .5); s.stop(t + dur + .05);
+}
+function tone(f, dur, vol, type) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f; o.frequency.exponentialRampToValueAtTime(Math.max(20, f * .5), ac.currentTime + dur); g.gain.value = vol; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur); }
+const sfxRadio = () => { noise(.25, 1800, 1.5, .08); setTimeout(() => tone(1200, .08, .03, 'square'), 200); };
+const sfxGeiger = () => noise(.006, 3000, 1, .25, 'highpass');
+const sfxShot = () => { noise(.18, 900, .7, .3); tone(90, .15, .15, 'triangle'); };
+const sfxBreath = (fast) => { noise(fast ? .5 : .9, 500, .8, fast ? .05 : .035); setTimeout(() => noise(fast ? .4 : .8, 350, .8, .03), fast ? 600 : 1300); };
+const sfxGrowl = () => tone(70 + Math.random() * 30, .5, .06, 'sawtooth');
+const sfxAnom = () => { tone(300, .6, .12, 'sawtooth'); noise(.4, 200, .5, .2); };
+
+// ================= ВЫЛАЗКА =================
+let S = null; // всё о текущей вылазке
+let mode = 'menu';
+function beginSortie(g) {
+  const role = (g.stalker === 'host') === isHost ? 'stalker' : 'operator';
+  const M = genMap(g);
+  const up = g.up || SAVE.up;
+  S = {
+    g, M, role, up, solo: !partner,
+    x: ENT.x + .5, y: ENT.y + .5, face: -Math.PI / 2, path: [], hp: 100 + up.med * 20, maxhp: 100 + up.med * 20, rad: 0,
+    ft: 150 * (1 + .3 * up.mask), ftMax: 150 * (1 + .3 * up.mask), fl: g.kit.filt, am: g.kit.ammo, md: g.kit.med, kit0: g.kit,
+    loot: { parts: 0, ammo: 0, filt: 0, med: 0 }, notes: [], seen: new Uint8Array(MW * MH), lit: new Uint8Array(MW * MH),
+    flow: null, flowT: 0, sendT: 0, shotCd: 0, search: null, bolt: false, bolts: [], fx: [], ping: null, radar: [], radarT: 0,
+    geigT: 0, breathT: 2, growlT: 4, t: 0, ended: false, downed: null, op: null, zoom: 1, trail: [], hurtT: 0, chokeMsg: false
+  };
+  S.img = role === 'stalker' ? prerenderStalker(M, g.seed) : prerenderOperator(M);
+  mode = 'sortie'; show(null); buildHud(); $('sub').innerHTML = '';
+  if (role === 'stalker') { computeLight(); radioIn(S.solo ? 'Ты один. Рация молчит. Будь осторожен.' : 'Связист на линии. Сначала послушай, что он видит.', true); }
+  else radioIn('Сталкер выходит на ' + DIST[g.dist].name + '. Ты видишь старую карту района.', true);
+  haptic('medium');
+}
+function endToStation() { S = null; mode = 'station'; showStation(); }
+
+// --- сталкер ---
+const tid = (x, y) => y * MW + x;
+function passable(x, y) { return x >= 0 && y >= 0 && x < MW && y < MH && PASS[S.M.t[tid(x, y)]]; }
+function losClear(x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, n = Math.ceil(Math.hypot(dx, dy) * 4), ex = Math.floor(x1), ey = Math.floor(y1), sx = Math.floor(x0), sy = Math.floor(y0);
+  for (let i = 1; i < n; i++) { const x = Math.floor(x0 + dx * i / n), y = Math.floor(y0 + dy * i / n); if ((x === ex && y === ey) || (x === sx && y === sy)) continue; if (S.M.t[tid(x, y)] === T.WALL) return false; }
+  return true;
+}
+function computeLight() {
+  S.lit.fill(0);
+  const cx = Math.floor(S.x), cy = Math.floor(S.y), r = 5;
+  for (let y = cy - r - 2; y <= cy + r + 2; y++) for (let x = cx - r - 2; x <= cx + r + 2; x++) {
+    if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+    const dx = x + .5 - S.x, dy = y + .5 - S.y, d = Math.hypot(dx, dy);
+    let a = Math.atan2(dy, dx) - S.face; a = Math.atan2(Math.sin(a), Math.cos(a));
+    const inCone = Math.abs(a) < .7 && d < r + 2.2;
+    if (d > 2.3 && !inCone) continue;
+    if (d > .8 && !losClear(S.x, S.y, x + .5, y + .5)) continue;
+    S.lit[tid(x, y)] = 1; S.seen[tid(x, y)] = 1;
+  }
+}
+function findPath(tx, ty) {
+  const block = new Uint8Array(MW * MH); for (const a of S.M.anoms) if (a.known) block[tid(a.x, a.y)] = 1;
+  const d = bfs(S.M.t, tx, ty, block);
+  let x = Math.floor(S.x), y = Math.floor(S.y); if (d[tid(x, y)] < 0) return null;
+  const p = [];
+  while (!(x === tx && y === ty) && p.length < 300) {
+    let best = null, bd = d[tid(x, y)];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue; const v = d[tid(nx, ny)]; if (v >= 0 && v < bd) { bd = v; best = [nx, ny]; } }
+    if (!best) break; x = best[0]; y = best[1]; p.push(best);
+  }
+  return p;
+}
+function stalkerTap(wx, wy) {
+  if (S.downed || S.ended) return;
+  const tx = Math.floor(wx), ty = Math.floor(wy);
+  if (S.bolt) { throwBolt(tx, ty); return; }
+  // выстрел по видимому мутанту
+  let tgt = null, bd = 1.1;
+  for (const m of S.M.muts) { if (m.dead || !S.lit[tid(Math.floor(m.x), Math.floor(m.y))]) continue; const d = Math.hypot(m.x - wx, m.y - wy); if (d < bd) { bd = d; tgt = m; } }
+  if (tgt) { shoot(tgt); return; }
+  if (!passable(tx, ty)) return;
+  const p = findPath(tx, ty); if (p && p.length) { S.path = p; S.search = null; S.tap = { x: tx, y: ty, t: .5 }; }
+}
+function shoot(m) {
+  if (S.shotCd > 0) return;
+  if (S.am <= 0) { toast('Патроны кончились'); return; }
+  if (Math.hypot(m.x - S.x, m.y - S.y) > 7 || !losClear(S.x, S.y, m.x, m.y)) { toast('Не достать'); return; }
+  S.am--; S.shotCd = .45; S.face = Math.atan2(m.y - S.y, m.x - S.x);
+  const dmg = (14 + Math.random() * 8) * (1 + .35 * S.up.gun); m.hp -= dmg; m.aw = true;
+  S.fx.push({ k: 'shot', x0: S.x, y0: S.y, x1: m.x, y1: m.y, t: .08 }); sfxShot(); haptic('light');
+  if (m.hp <= 0) { m.dead = true; S.fx.push({ k: 'blood', x: m.x, y: m.y, t: 999 }); }
+}
+function throwBolt(tx, ty) {
+  S.bolt = false; buildHud();
+  if (Math.hypot(tx + .5 - S.x, ty + .5 - S.y) > 5) { toast('Слишком далеко для болта'); return; }
+  S.face = Math.atan2(ty + .5 - S.y, tx + .5 - S.x);
+  S.bolts.push({ x0: S.x, y0: S.y, x1: tx + .5, y1: ty + .5, t: 0 });
+}
+function boltLand(b) {
+  const tx = Math.floor(b.x1), ty = Math.floor(b.y1); let hit = 0;
+  for (const a of S.M.anoms) if (Math.abs(a.x - tx) <= 1 && Math.abs(a.y - ty) <= 1 && !a.known) { a.known = true; hit++; sendEv({ k: 'anom', x: a.x, y: a.y }); }
+  if (hit) { sfxAnom(); toast('Болт закрутило! Аномалий рядом: ' + hit); } else { tone(900, .06, .05, 'triangle'); toast('Болт упал спокойно'); }
+}
+function sendEv(e) { if (!S.solo) send({ t: 'ev', e }); }
+function hurt(n, why, quiet) {
+  S.hp -= n; if (!quiet) { S.hurtT = .4; haptic('heavy'); }
+  if (S.hp <= 0 && !S.downed) { S.hp = 0; S.path = []; S.downed = { pending: true }; radioIn('…сталкер не отвечает…', true); doAct({ a: 'end', died: true, loot: S.loot, kit: { filt: S.fl, ammo: S.am, med: S.md }, notes: S.notes }); showDowned(); }
+}
+function stalkerUpdate(dt) {
+  S.t += dt; S.shotCd -= dt;
+  if (S.downed) return;
+  // движение
+  if (S.path.length) {
+    const [nx, ny] = S.path[0], tx = nx + .5, ty = ny + .5, dx = tx - S.x, dy = ty - S.y, d = Math.hypot(dx, dy), sp = 2.7 * dt;
+    S.face = Math.atan2(dy, dx);
+    if (d <= sp) {
+      S.x = tx; S.y = ty; S.path.shift();
+      const a = S.M.anoms.find(a => a.x === nx && a.y === ny);
+      if (a && a.cd <= 0) {
+        a.known = true; a.cd = 2; sfxAnom(); S.path = [];
+        hurt(a.ty === 0 ? 30 : 22, 'anom');
+        S.fx.push({ k: 'boom', x: tx, y: ty, t: .6, ty: a.ty });
+        if (S.trail.length > 1) { const p = S.trail[S.trail.length - 2]; S.x = p[0]; S.y = p[1]; }
+        sendEv({ k: 'anom', x: a.x, y: a.y, hit: 1 });
+        toast(a.ty === 0 ? 'Тебя отбросило «Воронкой»!' : 'Обожгло «Жаркой»!');
+      }
+      S.trail.push([S.x, S.y]); if (S.trail.length > 6) S.trail.shift();
+    } else { S.x += dx / d * sp; S.y += dy / d * sp; }
+    S.search = null;
+  }
+  for (const a of S.M.anoms) a.cd -= dt;
+  // свет
+  S.lightT = (S.lightT || 0) - dt; if (S.lightT <= 0) { S.lightT = .08; computeLight(); }
+  // фильтр
+  S.ft -= dt;
+  if (S.ft <= 0) {
+    if (S.fl > 0) { S.fl--; S.ft = S.ftMax; toast('Меняю фильтр. Осталось: ' + S.fl); haptic('medium'); S.chokeMsg = false; }
+    else { S.ft = 0; if (!S.chokeMsg) { S.chokeMsg = true; radioIn('Фильтров нет! Задыхаюсь!', true); } hurt(5 * dt, 'choke', true); }
+  }
+  // радиация
+  let ex = 0;
+  for (const z of S.M.rad) { const d = Math.hypot(z.x - S.x, z.y - S.y); if (d < z.r) ex += z.s * (1 - d / z.r); }
+  S.rad = clamp(S.rad + ex * 9 * dt - .4 * dt, 0, 100);
+  if (S.rad >= 100) hurt(3 * dt, 'rad', true);
+  S.geigT -= dt; if (ex > .02 && S.geigT <= 0) { sfxGeiger(); S.geigT = Math.max(.03, .5 - ex * .45) * (.5 + Math.random()); }
+  S.breathT -= dt; if (S.breathT <= 0) { const fast = S.ft < 25 || S.hp < 35; sfxBreath(fast); S.breathT = fast ? 1.6 : 3.4; }
+  // поиск
+  if (S.search) {
+    S.search.t += dt;
+    if (S.search.t >= 1.6) {
+      const c = S.search.c; c.open = true; S.search = null; const L = c.loot, got = [];
+      for (const r in L) if (L[r]) { S.loot[r] += L[r]; got.push({ parts: 'детали', ammo: 'патроны', filt: 'фильтр', med: 'аптечка' }[r] + ' +' + L[r]); }
+      // патроны, фильтры и аптечки сразу в дело
+      if (L.ammo) { S.am += L.ammo; S.loot.ammo -= L.ammo; } if (L.filt) { S.fl += L.filt; S.loot.filt -= L.filt; } if (L.med) { S.md += L.med; S.loot.med -= L.med; }
+      toast(got.length ? got.join(', ') : 'Пусто');
+      sendEv({ k: 'open', x: c.x, y: c.y });
+      if (c.note) { S.notes.push(c.note); showNote(c.note); sendEv({ k: 'note', id: c.note }); }
+      buildHud();
+    }
+  }
+  // мутанты
+  S.flowT -= dt; if (S.flowT <= 0) { S.flowT = .35; S.flow = bfs(S.M.t, Math.floor(S.x), Math.floor(S.y), null); }
+  S.growlT -= dt;
+  for (const m of S.M.muts) {
+    if (m.dead) continue; const Mt = MUT[m.ty]; m.at -= dt;
+    const dist = Math.hypot(m.x - S.x, m.y - S.y);
+    if (!m.aw && dist < (m.ty === 0 ? 7 : 5.5) && losClear(m.x, m.y, S.x, S.y)) { m.aw = true; if (S.growlT <= 0) { sfxGrowl(); S.growlT = 3; } }
+    if (m.aw && dist > 16) m.aw = false;
+    if (m.aw && dist < .75 + Mt.r) { if (m.at <= 0) { m.at = 1; hurt(Mt.dmg, 'mut'); S.fx.push({ k: 'claw', x: S.x, y: S.y, t: .25 }); } continue; }
+    // цель — соседняя клетка
+    const cx = Math.floor(m.x), cy = Math.floor(m.y);
+    if (m.tx == null || (Math.abs(m.x - (m.tx + .5)) < .05 && Math.abs(m.y - (m.ty0 + .5)) < .05)) {
+      let nx = cx, ny = cy;
+      if (m.aw && S.flow) { let bd = S.flow[tid(cx, cy)]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = S.flow[tid(clamp(cx + dx, 0, MW - 1), clamp(cy + dy, 0, MH - 1))]; if (v >= 0 && (bd < 0 || v < bd)) { bd = v; nx = cx + dx; ny = cy + dy; } } }
+      else { m.wt -= dt; if (m.wt <= 0) { m.wt = 1 + Math.random() * 2.5; const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => passable(cx + dx, cy + dy)); if (dirs.length && Math.random() < .7) { const [dx, dy] = dirs[Math.random() * dirs.length | 0]; nx = cx + dx; ny = cy + dy; } } }
+      m.tx = nx; m.ty0 = ny;
+    }
+    const tx = m.tx + .5, ty = m.ty0 + .5, dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), sp = Mt.sp * (m.aw ? 1 : .35) * dt;
+    if (d > 0) { if (d <= sp) { m.x = tx; m.y = ty; } else { m.x += dx / d * sp; m.y += dy / d * sp; } m.a = Math.atan2(dy, dx); }
+  }
+  for (const b of S.bolts) { b.t += dt * 2.2; if (b.t >= 1 && !b.done) { b.done = true; boltLand(b); } }
+  S.bolts = S.bolts.filter(b => b.t < 1.6);
+  // кнопки
+  S.hudT = (S.hudT || 0) - dt; if (S.hudT <= 0) { S.hudT = .2; updHudBtns(); }
+  // передача связисту
+  S.sendT -= dt;
+  if (S.sendT <= 0 && !S.solo) { S.sendT = .1; send({ t: 'st', x: +S.x.toFixed(2), y: +S.y.toFixed(2), f: +S.face.toFixed(2), hp: Math.round(S.hp), mh: S.maxhp, rad: Math.round(S.rad), ft: Math.round(S.ft), fl: S.fl, am: S.am, md: S.md, m: S.M.muts.filter(m => !m.dead).map(m => [+m.x.toFixed(1), +m.y.toFixed(1), m.ty]) }); }
+}
+function nearCont() { return S.M.conts.find(c => !c.open && Math.abs(c.x + .5 - S.x) <= 1.05 && Math.abs(c.y + .5 - S.y) <= 1.05); }
+function onExit() { return S.M.t[tid(Math.floor(S.x), Math.floor(S.y))] === T.ENTR; }
+
+// --- связист ---
+function opState(d) {
+  const o = S.op || (S.op = {});
+  Object.assign(o, d);
+  S.x = d.x; S.y = d.y;
+  S.trailT = (S.trailT || 0) - .1; if (S.trailT <= 0) { S.trailT = 1; S.trail.push([d.x, d.y]); if (S.trail.length > 60) S.trail.shift(); }
+}
+function onEv(e) {
+  if (!S || !e) return;
+  if (e.k === 'anom') { const a = S.M.anoms.find(a => a.x === e.x && a.y === e.y); if (a) a.known = true; if (S.role === 'operator' && e.hit) { radioIn('Сталкер попал в аномалию!', true); haptic('heavy'); } }
+  if (e.k === 'open') { const c = S.M.conts.find(c => c.x === e.x && c.y === e.y); if (c) c.open = true; }
+  if (e.k === 'note') { if (S.role === 'operator') { radioIn('Сталкер нашёл записку. Читаю…', true); showNote(e.id); } }
+  if (e.k === 'inter') { sfxRadio(); if (S.role === 'operator') { radioIn('ПЕРЕХВАТ! На частоте зашифрованный сигнал.', true); buildHud(); } else radioIn('…в эфире какие-то цифры…', true); }
+}
+function opTap(sx, sy) {
+  const p = opToWorld(sx, sy); if (!p) return;
+  S.myPing = { x: p.x, y: p.y, t: 6 }; send({ t: 'ping', x: +p.x.toFixed(1), y: +p.y.toFixed(1) }); sfxRadio(); haptic('light');
+}
+let opView = null;
+function opToWorld(sx, sy) { if (!opView) return null; return { x: (sx - opView.ox) / opView.s, y: (sy - opView.oy) / opView.s }; }
+function operatorUpdate(dt) {
+  S.t += dt;
+  const sweep = [6, 4.5, 3.5, 1][S.up.radio];
+  S.radarT -= dt;
+  if (S.radarT <= 0 && S.op && S.op.m) { S.radarT = sweep; S.radar = S.op.m.map(m => ({ x: m[0], y: m[1], ty: m[2], t: sweep })); if (S.up.radio < 3) tone(1500, .05, .02); }
+  for (const r of S.radar) r.t -= dt;
+  if (S.up.radio >= 3 && S.op && S.op.m) S.radar = S.op.m.map(m => ({ x: m[0], y: m[1], ty: m[2], t: 1 }));
+}
+
+// ================= ОТРИСОВКА =================
+const cv = $('cv'), ctx = cv.getContext('2d');
+let cw = 0, ch = 0, dpr = 1;
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); cw = innerWidth; ch = innerHeight; cv.width = cw * dpr; cv.height = ch * dpr; }
+addEventListener('resize', resize); resize();
+const flakes = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), s: .5 + Math.random() * 1.5, v: .02 + Math.random() * .04 }));
+let cam = { x: 0, y: 0, s: 40 };
+
+function drawStalker(dt) {
+  const s = Math.min(cw, ch) / 8.5 * dpr; cam.s = s;
+  const vw = cv.width / s, vh = cv.height / s;
+  cam.x = S.x - vw / 2; cam.y = S.y - vh / 2.2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(s / TS, 0, 0, s / TS, -cam.x * s, -cam.y * s);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(S.img, 0, 0);
+  ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
+  // кровь
+  for (const f of S.fx) if (f.k === 'blood') { ctx.fillStyle = 'rgba(80,10,8,.8)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, .45, .3, f.x, 0, 7); ctx.fill(); }
+  // тайники
+  for (const c of S.M.conts) {
+    ctx.fillStyle = c.open ? '#2a241e' : (c.kind ? '#6b5233' : '#4a5a5a');
+    ctx.fillRect(c.x + .2, c.y + .25, .6, .5);
+    if (!c.open) { ctx.fillStyle = c.note ? '#d9ceb4' : '#e0a64a'; ctx.fillRect(c.x + .45, c.y + .4, .1, .15); }
+  }
+  // аномалии (известные)
+  for (const a of S.M.anoms) if (a.known) {
+    const p = .5 + .5 * Math.sin(S.t * 4 + a.x);
+    ctx.strokeStyle = a.ty === 0 ? 'rgba(170,190,255,' + (.35 + p * .4) + ')' : 'rgba(255,120,40,' + (.35 + p * .4) + ')';
+    ctx.lineWidth = .06; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(a.x + .5, a.y + .5, .15 + i * .12 + p * .05, S.t * (i + 1), S.t * (i + 1) + 4.5); ctx.stroke(); }
+  }
+  // мутанты
+  for (const m of S.M.muts) {
+    if (m.dead) continue; if (!S.lit[tid(Math.floor(m.x), Math.floor(m.y))]) continue;
+    const M = MUT[m.ty], a = m.a || 0;
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(m.x + .05, m.y + .08, M.r, M.r * .8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = M.c;
+    if (m.ty === 0) { ctx.beginPath(); ctx.ellipse(m.x, m.y, M.r * 1.3, M.r * .7, a, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * M.r * 1.2, m.y + Math.sin(a) * M.r * 1.2, M.r * .45, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(m.x, m.y, M.r, 0, 7); ctx.fill(); for (const sd of [-1, 1]) { const aa = a + sd * .7; ctx.beginPath(); ctx.arc(m.x + Math.cos(aa) * M.r * 1.1, m.y + Math.sin(aa) * M.r * 1.1, M.r * .3, 0, 7); ctx.fill(); } }
+    ctx.fillStyle = '#ffe14a'; for (const sd of [-1, 1]) { const aa = a + sd * .35, rr = m.ty === 0 ? M.r * 1.35 : M.r * .6; ctx.beginPath(); ctx.arc(m.x + Math.cos(aa) * rr, m.y + Math.sin(aa) * rr, .04, 0, 7); ctx.fill(); }
+    if (m.hp < MUT[m.ty].hp) { ctx.fillStyle = '#000a'; ctx.fillRect(m.x - .4, m.y - M.r - .2, .8, .07); ctx.fillStyle = '#c33'; ctx.fillRect(m.x - .4, m.y - M.r - .2, .8 * m.hp / MUT[m.ty].hp, .07); }
+  }
+  // болты
+  for (const b of S.bolts) { const k = Math.min(1, b.t), x = b.x0 + (b.x1 - b.x0) * k, y = b.y0 + (b.y1 - b.y0) * k - Math.sin(k * Math.PI) * .8; ctx.fillStyle = '#ccc'; ctx.fillRect(x - .05, y - .05, .1, .1); }
+  // сталкер
+  const px = S.x, py = S.y, f = S.face;
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(px + .05, py + .08, .3, .24, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(px, py); ctx.rotate(f);
+  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(.1, -.06, .45, .12);
+  ctx.fillStyle = '#4b4a3c'; ctx.beginPath(); ctx.ellipse(0, 0, .22, .3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a2a24'; ctx.beginPath(); ctx.arc(.02, 0, .16, 0, 7); ctx.fill();
+  ctx.fillStyle = '#6a6a5a'; ctx.beginPath(); ctx.arc(.14, 0, .07, 0, 7); ctx.fill();
+  ctx.restore();
+  // эффекты
+  for (let i = S.fx.length - 1; i >= 0; i--) {
+    const e = S.fx[i]; if (e.k === 'blood') continue; e.t -= dt; if (e.t <= 0) { S.fx.splice(i, 1); continue; }
+    if (e.k === 'shot') { ctx.strokeStyle = 'rgba(255,220,140,.9)'; ctx.lineWidth = .05; ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke(); ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(e.x0 + Math.cos(S.face) * .5, e.y0 + Math.sin(S.face) * .5, .15, 0, 7); ctx.fill(); }
+    if (e.k === 'boom') { ctx.strokeStyle = e.ty === 0 ? 'rgba(170,190,255,' + e.t + ')' : 'rgba(255,120,40,' + e.t + ')'; ctx.lineWidth = .1; ctx.beginPath(); ctx.arc(e.x, e.y, 1.6 - e.t * 2, 0, 7); ctx.stroke(); }
+    if (e.k === 'claw') { ctx.strokeStyle = 'rgba(200,30,20,' + e.t * 3 + ')'; ctx.lineWidth = .05; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(e.x - .3 + k * .15, e.y - .3); ctx.lineTo(e.x - .1 + k * .15, e.y + .3); ctx.stroke(); } }
+  }
+  if (S.tap) { S.tap.t -= dt; if (S.tap.t > 0) { ctx.strokeStyle = 'rgba(224,166,74,' + S.tap.t * 2 + ')'; ctx.lineWidth = .05; ctx.strokeRect(S.tap.x + .1, S.tap.y + .1, .8, .8); } }
+  // туман войны и свет
+  const x0 = Math.max(0, Math.floor(cam.x)), y0 = Math.max(0, Math.floor(cam.y)), x1 = Math.min(MW, Math.ceil(cam.x + vw) + 1), y1 = Math.min(MH, Math.ceil(cam.y + vh) + 1);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = tid(x, y);
+    if (S.lit[i]) { const d = Math.hypot(x + .5 - S.x, y + .5 - S.y); const a = clamp((d - 2) / 6, 0, .55); if (a > 0) { ctx.fillStyle = 'rgba(4,4,6,' + a + ')'; ctx.fillRect(x, y, 1.02, 1.02); } }
+    else { ctx.fillStyle = S.seen[i] ? 'rgba(4,4,6,.8)' : '#040406'; ctx.fillRect(x, y, 1.02, 1.02); }
+  }
+  // луч фонаря
+  const g = ctx.createRadialGradient(S.x, S.y, .2, S.x, S.y, 6);
+  g.addColorStop(0, 'rgba(255,230,170,.14)'); g.addColorStop(1, 'rgba(255,230,170,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(S.x, S.y); ctx.arc(S.x, S.y, 6.5, S.face - .7, S.face + .7); ctx.closePath(); ctx.fill();
+  // метка связиста
+  if (S.ping) {
+    S.ping.t -= dt; if (S.ping.t <= 0) S.ping = null; else {
+      const p = S.ping, r = .3 + (S.t * 1.5 % 1) * .8;
+      ctx.strokeStyle = 'rgba(134,255,166,.9)'; ctx.lineWidth = .07; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(p.x, p.y, .12, 0, 7); ctx.fillStyle = '#86ffa6'; ctx.fill();
+    }
+  }
+  if (S.bolt) { ctx.strokeStyle = 'rgba(220,220,220,.35)'; ctx.setLineDash([.15, .15]); ctx.lineWidth = .04; ctx.beginPath(); ctx.arc(S.x, S.y, 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  // экранные эффекты
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const fl of flakes) { fl.y += fl.v * dt; fl.x += Math.sin(S.t + fl.s * 9) * .002; if (fl.y > 1) { fl.y = 0; fl.x = Math.random(); } ctx.fillStyle = 'rgba(190,185,175,.35)'; ctx.fillRect(fl.x * cv.width, fl.y * cv.height, fl.s * dpr * 1.5, fl.s * dpr * 1.5); }
+  if (S.ping) { // стрелка к метке за экраном
+    const sx = (S.ping.x - cam.x) * s, sy = (S.ping.y - cam.y) * s, m = 40 * dpr;
+    if (sx < m || sy < m || sx > cv.width - m || sy > cv.height - m) { const a = Math.atan2(sy - cv.height / 2, sx - cv.width / 2), ex = clamp(sx, m, cv.width - m), ey = clamp(sy, m + 90 * dpr, cv.height - m - 130 * dpr); ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#86ffa6'; ctx.beginPath(); ctx.moveTo(16 * dpr, 0); ctx.lineTo(-9 * dpr, -11 * dpr); ctx.lineTo(-9 * dpr, 11 * dpr); ctx.fill(); ctx.restore(); }
+  }
+  // противогаз: виньетка
+  const vg = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * .35, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.92)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (S.hurtT > 0) { S.hurtT -= dt; ctx.fillStyle = 'rgba(160,0,0,' + S.hurtT * .8 + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (S.ft < 20) { ctx.fillStyle = 'rgba(40,40,30,' + (0.25 - S.ft / 80) * (1 + Math.sin(S.t * 3)) * .5 + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  drawTopHud(S.hp, S.maxhp, S.rad, S.ft, S.fl, S.am, S.md, 'Ты на поверхности');
+}
+function drawTopHud(hp, mh, rad, ft, fl, am, md, label) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const top = 10 + insetTop(), w = Math.min(cw - 20, 420), x = (cw - w) / 2;
+  ctx.fillStyle = 'rgba(10,9,7,.82)'; rr(x, top, w, 64, 12); ctx.fill();
+  ctx.font = '600 12px "PT Sans",sans-serif'; ctx.textBaseline = 'middle';
+  const bar = (bx, by, bw, v, col, txt) => { ctx.fillStyle = '#2a241e'; rr(bx, by, bw, 16, 5); ctx.fill(); ctx.fillStyle = col; rr(bx, by, Math.max(0, bw * clamp(v, 0, 1)), 16, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + 6, by + 8.5); };
+  const bw = (w - 30) / 2;
+  bar(x + 10, top + 10, bw, hp / mh, hp < mh * .3 ? '#c0392b' : '#a6503a', 'Здоровье ' + Math.ceil(hp));
+  bar(x + 20 + bw, top + 10, bw, rad / 100, '#b5a83a', 'Радиация ' + Math.round(rad) + '%');
+  const mm = Math.floor(ft / 60), ss = Math.floor(ft % 60);
+  ctx.fillStyle = ft < 30 ? '#ff7a5a' : '#ece3d2'; ctx.font = '600 14px "PT Mono",monospace';
+  ctx.fillText('Фильтр ' + mm + ':' + String(ss).padStart(2, '0') + ' +' + fl, x + 10, top + 46);
+  ctx.fillStyle = '#ece3d2'; ctx.textAlign = 'right'; ctx.fillText('Патроны ' + am + '  Аптечки ' + md, x + w - 10, top + 46); ctx.textAlign = 'left';
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function insetTop() { try { return (tg.safeAreaInset.top || 0) + (tg.contentSafeAreaInset.top || 0); } catch (e) { return 0; } }
+
+function drawOperator(dt) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#010a04'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const topPad = (84 + insetTop()) * dpr, botPad = 190 * dpr;
+  const availW = cv.width - 16 * dpr, availH = cv.height - topPad - botPad;
+  let s = Math.min(availW / MW, availH / MH) * S.zoom;
+  let ox = (cv.width - MW * s) / 2, oy = topPad + (availH - MH * s) / 2;
+  if (S.zoom > 1) { ox = cv.width / 2 - S.x * s; oy = topPad + availH / 2 - S.y * s; }
+  opView = { s: s / dpr, ox: ox / dpr, oy: oy / dpr };
+  ctx.save(); ctx.beginPath(); ctx.rect(0, topPad - 6 * dpr, cv.width, availH + 12 * dpr); ctx.clip();
+  ctx.setTransform(s / OS, 0, 0, s / OS, ox, oy); ctx.imageSmoothingEnabled = false; ctx.drawImage(S.img, 0, 0);
+  ctx.setTransform(s, 0, 0, s, ox, oy);
+  // радиация
+  for (const z of S.M.rad) { const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.r); g.addColorStop(0, 'rgba(230,220,60,' + (.25 * z.s + .1) + ')'); g.addColorStop(1, 'rgba(230,220,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill(); }
+  // подписи зданий
+  ctx.fillStyle = 'rgba(134,255,166,.75)'; ctx.font = (0.62) + 'px "PT Mono",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const b of S.M.bld) ctx.fillText(b.name.toUpperCase(), b.x + b.w / 2, b.y + b.h / 2);
+  // тайники
+  if (S.up.radio >= 2) for (const c of S.M.conts) if (!c.open) { ctx.strokeStyle = c.note ? '#ffffff' : '#e0a64a'; ctx.lineWidth = .1; ctx.strokeRect(c.x + .25, c.y + .25, .5, .5); }
+  for (const c of S.M.conts) if (c.note && !c.open && S.up.radio < 2) { ctx.fillStyle = 'rgba(255,255,255,' + (.4 + .3 * Math.sin(S.t * 3)) + ')'; ctx.fillText('?', c.x + .5, c.y + .5); }
+  // аномалии
+  for (const a of S.M.anoms) { const p = .6 + .4 * Math.sin(S.t * 3 + a.x * 2); ctx.fillStyle = a.ty === 0 ? 'rgba(140,170,255,' + p + ')' : 'rgba(255,90,60,' + p + ')'; ctx.beginPath(); ctx.arc(a.x + .5, a.y + .5, a.known ? .32 : .22, 0, 7); ctx.fill(); }
+  // радар
+  for (const r of S.radar) if (r.t > 0) { ctx.fillStyle = 'rgba(255,60,50,' + clamp(r.t / 2, 0, .9) + ')'; ctx.beginPath(); ctx.arc(r.x, r.y, r.ty === 2 ? .42 : .28, 0, 7); ctx.fill(); }
+  // след и сталкер
+  ctx.strokeStyle = 'rgba(224,166,74,.35)'; ctx.lineWidth = .12; ctx.beginPath(); S.trail.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  if (S.op) {
+    const bl = (S.t * 2 % 1) < .6;
+    ctx.fillStyle = bl ? '#ffb347' : '#a86a20'; ctx.beginPath(); ctx.arc(S.x, S.y, .38, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,179,71,.5)'; ctx.lineWidth = .06; ctx.beginPath(); ctx.arc(S.x, S.y, .6 + (S.t % 1.5), 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,220,150,.2)'; ctx.beginPath(); ctx.moveTo(S.x, S.y); ctx.arc(S.x, S.y, 5, (S.op.f || 0) - .6, (S.op.f || 0) + .6); ctx.closePath(); ctx.fill();
+  }
+  if (S.myPing) { S.myPing.t -= dt; if (S.myPing.t <= 0) S.myPing = null; else { ctx.strokeStyle = '#86ffa6'; ctx.lineWidth = .1; ctx.beginPath(); ctx.arc(S.myPing.x, S.myPing.y, .3 + (S.t * 1.5 % 1) * .8, 0, 7); ctx.stroke(); } }
+  ctx.restore();
+  // ЭЛТ-эффект
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < cv.height; y += 3 * dpr) ctx.fillRect(0, y, cv.width, dpr);
+  const vg = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * .3, cv.width / 2, cv.height / 2, cv.height * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
+  const o = S.op || {};
+  if (S.op) drawTopHud(o.hp || 0, o.mh || 100, o.rad || 0, o.ft || 0, o.fl || 0, o.am || 0, o.md || 0);
+  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#86ffa6'; ctx.font = '16px "PT Mono",monospace'; ctx.textAlign = 'center'; ctx.fillText('Ждём сигнал маячка…', cw / 2, 50 + insetTop()); ctx.textAlign = 'left'; }
+}
+
+// ================= ВВОД =================
+let tStart = null;
+cv.addEventListener('pointerdown', e => { audioInit(); tStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+cv.addEventListener('pointerup', e => {
+  if (!tStart || mode !== 'sortie' || !S) return;
+  if (Math.hypot(e.clientX - tStart.x, e.clientY - tStart.y) > 20) { tStart = null; return; }
+  tStart = null;
+  if (S.role === 'stalker') { const wx = cam.x + e.clientX * dpr / cam.s, wy = cam.y + e.clientY * dpr / cam.s; stalkerTap(wx, wy); }
+  else opTap(e.clientX, e.clientY);
+});
+
+// ================= ИНТЕРФЕЙС ВЫЛАЗКИ =================
+function buildHud() {
+  const h = $('hud'); if (!S) { h.hidden = true; return; }
+  h.hidden = false;
+  if (S.role === 'stalker') {
+    h.innerHTML = '<div class="row"><button id="hBolt">' + (S.bolt ? 'Отмена' : 'Болт') + '</button><button id="hSearch" disabled>Обыскать</button><button id="hMed">Аптечка</button></div>'
+      + '<div class="row"><button id="hRadio">Рация</button><button id="hExit" disabled>Спуститься</button></div>'
+      + '<div id="phr" hidden>' + SPH.map((p, i) => '<button data-p="' + i + '">' + esc(p) + '</button>').join('') + '</div>';
+    if (S.bolt) $('hBolt').classList.add('act');
+    $('hBolt').onclick = () => { S.bolt = !S.bolt; if (S.bolt) toast('Нажми на клетку, куда бросить болт'); buildHud(); };
+    $('hSearch').onclick = () => { const c = nearCont(); if (c && !S.search) { S.search = { c, t: 0 }; S.path = []; } };
+    $('hMed').onclick = () => { if (S.md > 0 && S.hp < S.maxhp && !S.downed) { S.md--; S.hp = Math.min(S.maxhp, S.hp + 40 + S.up.med * 10); S.rad = Math.max(0, S.rad - 25); toast('Подлатался'); haptic('medium'); } };
+    $('hRadio').onclick = () => { $('phr').hidden = !$('phr').hidden; };
+    $('hExit').onclick = () => { if (onExit() && !S.ended && !S.downed) { S.ended = true; doAct({ a: 'end', died: false, loot: S.loot, kit: { filt: S.fl, ammo: S.am, med: S.md }, notes: S.notes }); } };
+  } else {
+    const ir = SAVE.inter.find(id => !SAVE.solved.includes(id));
+    h.innerHTML = '<div id="phr">' + OPH.map((p, i) => '<button data-p="' + i + '">' + esc(p) + '</button>').join('') + '</div>'
+      + '<div class="row"><button id="hZoom">' + (S.zoom > 1 ? 'Вся карта' : 'Приблизить') + '</button>' + (ir ? '<button id="hDec" class="act">Перехват</button>' : '<button id="hNotes">Записки</button>') + '</div>';
+    $('hZoom').onclick = () => { S.zoom = S.zoom > 1 ? 1 : 2.2; buildHud(); };
+    if (ir) $('hDec').onclick = () => openDecode(ir); else $('hNotes').onclick = openJournal;
+  }
+  h.querySelectorAll('#phr button').forEach(b => b.onclick = () => {
+    const txt = (S.role === 'stalker' ? SPH : OPH)[+b.dataset.p];
+    radioIn(txt, true, true); if (!S.solo) send({ t: 'radio', txt });
+    if (S.role === 'stalker') $('phr').hidden = true;
+  });
+}
+function updHudBtns() {
+  if (!S || S.role !== 'stalker') return;
+  const sb = $('hSearch'), eb = $('hExit'), mb = $('hMed');
+  if (sb) { const c = nearCont(); sb.disabled = !c; sb.textContent = S.search ? 'Ищу… ' + Math.round(S.search.t / 1.6 * 100) + '%' : 'Обыскать'; sb.classList.toggle('act', !!c && !S.search); }
+  if (eb) { eb.disabled = !onExit(); eb.classList.toggle('act', onExit()); }
+  if (mb) mb.textContent = 'Аптечка (' + S.md + ')';
+}
+function radioIn(txt, sys, mine) {
+  const el = document.createElement('div'); el.textContent = (mine ? '» ' : sys ? '' : '« ') + txt; if (mine) el.className = 'me';
+  const sub = $('sub'); sub.appendChild(el); while (sub.children.length > 3) sub.removeChild(sub.firstChild);
+  setTimeout(() => el.remove(), 5000);
+  if (!mine) { sfxRadio(); if (!sys) haptic('light'); }
+}
+
+// ================= ОКНА =================
+function popup(html, onBind) { $('pop').hidden = false; $('popBox').innerHTML = html; onBind && onBind(); }
+function closePop() { $('pop').hidden = true; $('popBox').innerHTML = ''; }
+function showNote(id) {
+  const n = NOTES[id]; if (!n) return;
+  popup('<div class="paper"><b>' + esc(n.t) + '</b>' + esc(n.x) + '</div><button class="main" id="pOk">Сложить в карман</button>', () => $('pOk').onclick = closePop);
+}
+function showDowned() {
+  if (!S) return;
+  if (S.role === 'stalker') {
+    popup('<h2>Темнота</h2><p class="muted">' + (S.solo ? 'Рядом никого. Добыча останется наверху.' : 'Ты без сознания. Связист решает, отправлять ли за тобой людей.') + '</p>');
+  } else {
+    popup('<h2>Сталкер не отвечает</h2><p class="muted">Маячок не двигается. Можно отправить спасателей: это стоит 6 деталей со станции. Они вернут сталкера и половину добычи.</p>'
+      + '<button class="main" id="pYes"' + (SAVE.res.parts >= 6 ? '' : ' disabled') + '>Отправить спасателей</button><button id="pNo">Ничего не поделать</button>'
+      + (SAVE.res.parts >= 6 ? '' : '<p class="muted">На станции не хватает деталей.</p>'), () => {
+      $('pYes').onclick = () => { doAct({ a: 'rescue', yes: true }); popup('<p class="muted">Спасатели ушли наверх…</p>'); };
+      $('pNo').onclick = () => { doAct({ a: 'rescue', yes: false }); popup('<p class="muted">…</p>'); };
+    });
+  }
+}
+function showDebrief(lines) {
+  clearTimeout(interTimer);
+  S = null; $('hud').hidden = true; $('sub').innerHTML = '';
+  mode = 'station'; showStation();
+  popup('<h2>Итоги вылазки</h2><div class="list">' + lines.map(l => '<div>' + esc(l) + '</div>').join('') + '</div><button class="main" id="pOk">На станцию</button>', () => $('pOk').onclick = closePop);
+}
+function decodeText(id, key) {
+  const M = MSGS[id]; let out = '', k = 0;
+  for (const ch of M.plain) {
+    const i = AB.indexOf(ch); if (i < 0) { out += ch; continue; }
+    let sh;
+    if (M.mode === 'shift') sh = M.key - key;
+    else { const kw = (key || '').toUpperCase().replace(/[^А-ЯЁ]/g, ''); const wi = kw.length ? AB.indexOf(kw[k % kw.length]) : 0; const ri0 = AB.indexOf(M.key[k % M.key.length]); sh = ri0 - wi; k++; }
+    out += AB[((i + sh) % 33 + 33) % 33];
+  }
+  return out;
+}
+function openDecode(id) {
+  const M = MSGS[id]; let key = 0;
+  const done = SAVE.solved.includes(id);
+  const body = M.mode === 'shift'
+    ? '<div class="dial"><button id="dm">−</button><b id="dv">0</b><button id="dp">+</button></div>'
+    : '<input class="kw" id="dk" maxlength="10" placeholder="КЛЮЧ" autocomplete="off" spellcheck="false">';
+  popup('<h2>Перехват</h2><p class="muted">' + esc(M.hint) + '</p><div class="cipher" id="dt"></div>' + (done ? '' : body) + '<p class="muted" id="ds"></p><button id="dx">Закрыть</button>', () => {
+    const upd = () => {
+      const txt = done ? M.plain : decodeText(id, M.mode === 'shift' ? key : $('dk').value);
+      $('dt').textContent = txt;
+      if (!done && txt === M.plain) { $('ds').textContent = 'Сигнал расшифрован!'; haptic('heavy'); sfxRadio(); doAct({ a: 'solve', id }); setTimeout(() => { closePop(); if (S) buildHud(); }, 2500); }
+    };
+    if (!done && M.mode === 'shift') { $('dm').onclick = () => { key = (key + 32) % 33; $('dv').textContent = key; tone(800, .03, .03); upd(); }; $('dp').onclick = () => { key = (key + 1) % 33; $('dv').textContent = key; tone(800, .03, .03); upd(); }; }
+    if (!done && M.mode === 'word') $('dk').oninput = upd;
+    $('dx').onclick = closePop; upd();
+  });
+}
+function openJournal() {
+  const ns = SAVE.notes.concat(S ? S.notes : []).filter((v, i, a) => a.indexOf(v) === i);
+  popup('<h2>Записки</h2>' + (ns.length ? ns.map(n => '<div class="note"><b>' + esc(NOTES[n].t) + '</b><p>' + esc(NOTES[n].x) + '</p></div>').join('') : '<p class="muted">Пока ни одной.</p>') + '<button id="px">Закрыть</button>', () => $('px').onclick = closePop);
+}
+
+// ================= СТАНЦИЯ =================
+let pickDist = 'okraina', pickWho = 'me';
+function showStation() { show('station'); $('hud').hidden = true; renderStation(); }
+function renderStation() {
+  const c = CHAPTERS[SAVE.ch] || CHAPTERS[4];
+  if (!SAVE.dist.includes(pickDist)) pickDist = SAVE.dist[SAVE.dist.length - 1];
+  if (c.d && SAVE.dist.includes(c.d) && pickDist !== c.d && !renderStation.touched) pickDist = c.d;
+  const M = c.m ? MSGS[c.m] : null;
+  let goal = '';
+  if (M) {
+    const got = M.need.filter(n => SAVE.notes.includes(n)).length;
+    if (got < M.need.length) goal = 'Цель: найти записки в районе «' + DIST[c.d].name + '» — <b>' + got + ' из ' + M.need.length + '</b>.';
+    else if (!SAVE.inter.includes(c.m)) goal = 'Цель: <b>дождаться сигнала</b>. Он придёт в эфир во время следующей вылазки.';
+    else goal = 'Цель: <b>расшифровать перехват</b> в «Эфире».';
+  }
+  const who = partner ? '<div class="seg"><button data-w="me" class="' + (pickWho === 'me' ? 'sel' : '') + '">Наверх иду я</button><button data-w="you" class="' + (pickWho === 'you' ? 'sel' : '') + '">Наверх идёт ' + esc(partnerName || 'напарник') + '</button></div>' : '<p class="muted">Напарника нет на связи — пойдёшь один, без связиста.</p>';
+  const ups = Object.keys(UPS).map(k => { const lv = SAVE.up[k], cost = UPCOST[lv]; return '<div class="up"><b>' + UPS[k].n + '<span class="lv">ур. ' + lv + '/3</span></b><p>' + UPS[k].d + '</p><button data-u="' + k + '"' + (lv >= 3 || SAVE.res.parts < cost ? ' disabled' : '') + '>' + (lv >= 3 ? 'Макс.' : cost + ' дет.') + '</button></div>'; }).join('');
+  const inter = SAVE.inter.length ? SAVE.inter.map(id => '<div class="up"><b>Сигнал ' + id.toUpperCase() + (SAVE.solved.includes(id) ? '<span class="lv">расшифрован</span>' : '') + '</b><p>' + esc(SAVE.solved.includes(id) ? MSGS[id].plain : 'Цифры и обрывки букв. Нужен ключ.') + '</p><button data-m="' + id + '">' + (SAVE.solved.includes(id) ? 'Открыть' : 'Расшифровать') + '</button></div>').join('') : '<p class="muted">Эфир молчит.</p>';
+  const notes = SAVE.notes.length ? SAVE.notes.map(n => '<div class="note"><b>' + esc(NOTES[n].t) + '</b><p>' + esc(NOTES[n].x) + '</p></div>').join('') : '<p class="muted">Пока ни одной записки.</p>';
+  $('stWrap').innerHTML =
+    '<div class="top"><h2>Станция «Заря»<small>' + esc(c.t) + '</small></h2><span class="pill' + (partner ? ' on' : '') + '">' + (partner ? 'на связи: ' + esc(partnerName || 'напарник') : 'один') + '</span></div>'
+    + '<div class="card"><p class="goal">' + esc(c.x) + '</p>' + (goal ? '<p class="goal" style="margin-top:8px">' + goal + '</p>' : '') + '</div>'
+    + '<div class="res"><div><b>' + SAVE.res.parts + '</b><span>детали</span></div><div><b>' + SAVE.res.ammo + '</b><span>патроны</span></div><div><b>' + SAVE.res.filt + '</b><span>фильтры</span></div><div><b>' + SAVE.res.med + '</b><span>аптечки</span></div></div>'
+    + '<div class="card"><h3>Вылазка</h3><div class="seg" style="margin-bottom:10px">' + DORDER.map(d => '<button data-d="' + d + '" class="' + (pickDist === d ? 'sel' : '') + '"' + (SAVE.dist.includes(d) ? '' : ' disabled') + '>' + (SAVE.dist.includes(d) ? DIST[d].name : 'закрыто') + '</button>').join('') + '</div>'
+    + '<p class="muted" style="margin-bottom:10px">' + esc(DIST[pickDist].desc) + ' Опасность: ' + '●'.repeat(DIST[pickDist].danger) + '○'.repeat(3 - DIST[pickDist].danger) + '</p>'
+    + who + '<p class="muted" style="margin:10px 0">Сталкер возьмёт ' + Math.min(SAVE.res.filt, 3) + ' зап. фильтра, ' + Math.min(SAVE.res.ammo, 45) + ' патронов, ' + Math.min(SAVE.res.med, 2) + ' аптечки.</p>'
+    + '<button class="main" id="bGo" style="width:100%">Выйти на поверхность</button></div>'
+    + '<div class="card"><h3>Эфир</h3>' + inter + '</div>'
+    + '<div class="card"><h3>Постройки</h3>' + ups + '</div>'
+    + '<div class="card"><details><summary>Журнал записок (' + SAVE.notes.length + ')</summary>' + notes + '</details></div>'
+    + '<div class="card"><h3>Как играть</h3><p class="muted"><b>Сталкер</b>: нажми на клетку, чтобы идти. Нажми на мутанта, чтобы стрелять. Аномалий не видно — бросай болт, чтобы проверить путь. Счётчик трещит в радиации. Вернись к букве «М».<br><br><b>Связист</b>: видишь всю карту, аномалии, радиацию и мутантов на радаре. Нажми на карту, чтобы поставить метку. Кнопки — фразы в рацию. Разгадывай перехваты.</p></div>'
+    + '<div class="col"><button id="bLeave">' + (partner ? 'Разорвать связь' : 'В меню') + '</button></div>';
+  const w = $('stWrap');
+  w.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { pickDist = b.dataset.d; renderStation.touched = true; renderStation(); });
+  w.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { pickWho = b.dataset.w; renderStation(); });
+  w.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { doAct({ a: 'build', id: b.dataset.u }); haptic('light'); });
+  w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => openDecode(b.dataset.m));
+  $('bGo').onclick = () => { audioInit(); const meStalker = !partner || pickWho === 'me'; doAct({ a: 'go', dist: pickDist, stalker: meStalker === isHost ? 'host' : 'guest' }); };
+  $('bLeave').onclick = () => { netReset(); isHost = true; mode = 'menu'; show('menu'); };
+}
+
+// ================= ОБЩЕЕ =================
+const VIEWS = ['menu', 'lobby', 'joinv', 'station'];
+function show(v) { for (const x of VIEWS) $(x).hidden = x !== v; }
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
+
+$('bHost').onclick = () => { audioInit(); startHost(); };
+$('bJoinOpen').onclick = () => { mode = 'join'; show('joinv'); $('jStatus').textContent = 'Код из 4 букв видит тот, кто создал связь.'; };
+$('bJoin').onclick = () => { audioInit(); startJoin($('jCode').value); };
+$('jCode').addEventListener('keydown', e => { if (e.key === 'Enter') startJoin($('jCode').value); });
+$('bSolo').onclick = () => { audioInit(); netReset(); isHost = true; mode = 'station'; showStation(); };
+$('bToStation').onclick = () => { mode = 'station'; showStation(); };
+$('bBack1').onclick = () => { netReset(); mode = 'menu'; show('menu'); };
+$('bBack2').onclick = () => { netReset(); isHost = true; mode = 'menu'; show('menu'); };
+$('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('Код скопирован: ' + code); } catch (e) { toast('Код: ' + code); } };
+$('bInvite').onclick = () => {
+  const link = inviteLink(), text = 'Выходим на поверхность. Частота связи: ' + code;
+  const share = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+  if (tg && tg.openTelegramLink && tg.initData) { try { tg.openTelegramLink(share); return; } catch (e) {} }
+  try { navigator.clipboard.writeText(link); toast('Ссылка скопирована'); } catch (e) { toast('Код: ' + code); }
+};
+
+let startCode = '';
+try { startCode = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ''; } catch (e) {}
+if (!startCode && location.hash.length === 5) startCode = location.hash.slice(1);
+if (/^[A-Za-z]{4}$/.test(startCode)) startJoin(startCode);
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (mode === 'sortie' && S) {
+    if (S.role === 'stalker') { stalkerUpdate(dt); drawStalker(dt); }
+    else { operatorUpdate(dt); drawOperator(dt); }
+  } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0a08'; ctx.fillRect(0, 0, cv.width, cv.height); }
+}
+requestAnimationFrame(frame);
+window.__dbg = { get S() { return S; }, get SAVE() { return SAVE; }, applyAct, decodeText };
+}
+</script>
+</body>
+</html>
